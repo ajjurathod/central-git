@@ -1,9 +1,11 @@
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from flask import Flask, jsonify
 
-class Handler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        self.send_response(200)
-        self.end_headers()
-        self.wfile.write(b"Hello from ECR via GitHub OIDC!")
+app = Flask(__name__)
 
-HTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
+@app.route("/")
+def home():
+    return jsonify(message="Hello from myapp v1", status="ok")
+
+@app.route("/health")
+def health():
+    return jsonify(status="healthy"), 200
