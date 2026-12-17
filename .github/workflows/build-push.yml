@@ -1,16 +1,19 @@
-name: build-and-push-ecr
+name: ci-cd-dev
 
 on:
   push:
-    branches: [main]
+    branches: [master]
 
 permissions:
   id-token: write
   contents: read
 
 jobs:
-  build-push:
+  # ---------------- JOB 1: build and push image ----------------
+  build:
     runs-on: ubuntu-latest
+    outputs:
+      image_tag: ${{ steps.meta.outputs.image_tag }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -25,12 +28,55 @@ jobs:
         id: ecr-login
         uses: aws-actions/amazon-ecr-login@v2
 
+      - name: Set image tag
+        id: meta
+        run: echo "image_tag=${{ github.sha }}" >> $GITHUB_OUTPUT
+
       - name: Build and push image
         env:
           REGISTRY: ${{ steps.ecr-login.outputs.registry }}
           REPOSITORY: ${{ vars.ECR_REPOSITORY }}
-          IMAGE_TAG: ${{ github.sha }} 
+          IMAGE_TAG: ${{ steps.meta.outputs.image_tag }}
         run: |
           docker build -t $REGISTRY/$REPOSITORY:$IMAGE_TAG .
           docker push $REGISTRY/$REPOSITORY:$IMAGE_TAG
-          echo "Pushed image: $REGISTRY/$REPOSITORY:$IMAGE_TAG"
+
+  # ---------------- JOB 2: deploy to dev ----------------
+  deploy-dev:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials via OIDC
+        id: creds
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Install kustomize
+        run: |
+          curl -s "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh" | bash -s 5.4.3
+          sudo mv kustomize /usr/local/bin/
+          kustomize version
+
+      - name: Connect to EKS
+        run: |
+          aws eks update-kubeconfig \
+            --region ${{ vars.AWS_REGION }} \
+            --name ${{ vars.EKS_CLUSTER_NAME }}
+
+      - name: Set new image tag in dev overlay
+        env:
+          IMAGE: ${{ steps.creds.outputs.aws-account-id }}.dkr.ecr.${{ vars.AWS_REGION }}.amazonaws.com/${{ vars.ECR_REPOSITORY }}
+          IMAGE_TAG: ${{ needs.build.outputs.image_tag }}
+        run: |
+          cd myapp/overlays/dev
+          kustomize edit set image $IMAGE=$IMAGE:$IMAGE_TAG
+
+      - name: Deploy to dev
+        run: |
+          kubectl apply -k myapp/overlays/dev
+          kubectl rollout status deployment/myapp -n myapp-dev --timeout=180s
