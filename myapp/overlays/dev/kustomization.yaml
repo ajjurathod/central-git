@@ -3,6 +3,10 @@ namespace: myapp-dev
 resources:
   - ../../base
 
+replicas:
+  - name: myapp
+    count: 2
+
 images:
-  - name: <ACCOUNT_ID>.dkr.ecr.ap-south-1.amazonaws.com/myapp
-    newTag: <COMMIT_SHA>
+  - name: 950058980326.dkr.ecr.us-east-1.amazonaws.com/oidc
+    newTag: placeholder
