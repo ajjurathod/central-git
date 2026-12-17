@@ -1,0 +1,30 @@
+namespace: myapp-prod
+
+resources:
+  - ../../base
+  - ../../optional/config
+  - ../../optional/service-account
+
+replicas:
+  - name: myapp
+    count: 3
+
+images:
+  - name: <ACCOUNT_ID>.dkr.ecr.ap-south-1.amazonaws.com/myapp
+    newTag: <COMMIT_SHA>
+
+patches:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: myapp
+      spec:
+        template:
+          spec:
+            serviceAccountName: myapp-sa
+            containers:
+              - name: myapp
+                envFrom:
+                  - configMapRef:
+                      name: myapp-config

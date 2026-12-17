@@ -1,0 +1,8 @@
+namespace: myapp-dev
+
+resources:
+  - ../../base
+
+images:
+  - name: <ACCOUNT_ID>.dkr.ecr.ap-south-1.amazonaws.com/myapp
+    newTag: <COMMIT_SHA>

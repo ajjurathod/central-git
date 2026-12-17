@@ -1,0 +1,28 @@
+namespace: myapp-stage
+
+resources:
+  - ../../base
+  - ../../optional/config
+
+replicas:
+  - name: myapp
+    count: 2
+
+images:
+  - name: <ACCOUNT_ID>.dkr.ecr.ap-south-1.amazonaws.com/myapp
+    newTag: <COMMIT_SHA>
+
+patches:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: myapp
+      spec:
+        template:
+          spec:
+            containers:
+              - name: myapp
+                envFrom:
+                  - configMapRef:
+                      name: myapp-config
